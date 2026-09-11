@@ -1,0 +1,146 @@
+<!doctype html>
+<!--
+  Development rig for the search card. Not shipped by HACS.
+
+  Serve the repo root and open this file:
+    python -m http.server 8765
+    http://localhost:8765/tests/card/harness.html
+
+  It stubs ha-card and hass, mounts the card in three states, and prints
+  what each card actually rendered so regressions in the shadow DOM are
+  visible without a Home Assistant instance. Two rendering bugs slipped
+  through before this rig existed: English entity ids guessed on a Swedish
+  instance, and "No answer yet." shown above a perfectly good search hit.
+-->
+<meta charset="utf-8">
+<title>storagesystem-search-card harness</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #111; color: #ddd; padding: 20px; }
+  .case { max-width: 520px; margin-bottom: 32px; }
+  h2 { font-size: 1rem; margin: 0 0 8px; color: #94d661; }
+  pre { background: #000; padding: 10px; font-size: 12px; white-space: pre-wrap; }
+  ha-card { display: block; border-radius: 16px; }
+</style>
+
+<script>
+  // Minimal ha-card so the card has something to render into.
+  customElements.define("ha-card", class extends HTMLElement {});
+</script>
+<script src="../../custom_components/storagesystem/frontend/storagesystem-search-card.js"></script>
+
+<div class="case" id="case-response">
+  <h2>1. Fresh service response (3 matches)</h2>
+</div>
+<div class="case" id="case-entities">
+  <h2>2. After reload: entities only, Swedish ids (3 matches)</h2>
+</div>
+<div class="case" id="case-single">
+  <h2>3. After reload: one match, no list expected</h2>
+</div>
+<div class="case" id="case-empty">
+  <h2>4. Nothing searched yet</h2>
+</div>
+
+<script>
+  const THUMB = "data:image/svg+xml;utf8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#3a5"/></svg>'
+  );
+
+  const matchList = [
+    { box_id: "B-001", label: "Skarvkablar 230V", location: "Verkstad, Hylla A, Fack 3", thumbnail_url: THUMB },
+    { box_id: "B-014", label: "Skarvkablar utomhus", location: "Verkstad, Hylla B, Fack 1", thumbnail_url: "" },
+    { box_id: "B-022", label: "Grenuttag och skarv", location: "Förråd, Hylla C, Fack 2", thumbnail_url: THUMB }
+  ];
+
+  // What the search service returns (result.py build_result shape).
+  const serviceResult = {
+    mode: "search",
+    query: "skarvkablar",
+    answer: "",
+    source: "search",
+    match_count: 3,
+    box_id: "B-001",
+    label: "Skarvkablar 230V",
+    location: "Verkstad, Hylla A, Fack 3",
+    summary: "Tre skarvkablar, 5 och 10 meter.",
+    thumbnail_url: THUMB,
+    original_url: THUMB,
+    match_list: matchList
+  };
+
+  // Swedish entity ids: the card must resolve them through the registry.
+  function hassWith(states, entities) {
+    return {
+      states,
+      entities,
+      callService: async () => ({ response: serviceResult })
+    };
+  }
+
+  function stateSet(list, best) {
+    const s = (id, key, state, attributes = {}) => {
+      entities[id] = { entity_id: id, platform: "storagesystem", translation_key: key };
+      states[id] = { state, attributes };
+    };
+    const states = {};
+    const entities = {};
+    s("sensor.storage_system_senaste_svar", "latest_answer", "");
+    s("sensor.storage_system_senaste_etikett", "latest_label", best.label);
+    s("sensor.storage_system_senaste_plats", "latest_location", best.location);
+    s("sensor.storage_system_senaste_sammanfattning", "latest_summary", best.summary || "");
+    s("sensor.storage_system_senaste_miniatyr", "latest_thumbnail_url", "abc…/thumbnail", { full_value: best.thumbnail_url });
+    s("sensor.storage_system_senaste_original", "latest_original_url", "abc…/original", { full_value: best.thumbnail_url });
+    s("sensor.storage_system_senaste_kalla", "latest_source", "search");
+    s("sensor.storage_system_antal_traffar", "latest_match_count", String(list.length), { matches: list });
+    return hassWith(states, entities);
+  }
+
+  function mount(containerId, hass, afterMount) {
+    const card = document.createElement("storagesystem-search-card");
+    card.setConfig({ language: "sv" });
+    card.hass = hass;
+    document.getElementById(containerId).appendChild(card);
+    return card;
+  }
+
+  function report(containerId, card) {
+    const root = card.shadowRoot;
+    const text = (sel) => Array.from(root.querySelectorAll(sel)).map((el) => el.textContent.trim());
+    const out = {
+      pills: text(".pill"),
+      answer: text(".answer"),
+      lines: text(".line"),
+      othersTitle: text(".others-title"),
+      others: text(".other"),
+      otherThumbs: root.querySelectorAll(".other img").length,
+      otherPlaceholders: root.querySelectorAll(".other .placeholder").length
+    };
+    const pre = document.createElement("pre");
+    pre.textContent = JSON.stringify(out, null, 2);
+    document.getElementById(containerId).appendChild(pre);
+    window.__harness = window.__harness || {};
+    window.__harness[containerId] = out;
+  }
+
+  (async () => {
+    // 1. Fresh response: type a query and submit.
+    const c1 = mount("case-response", stateSet([], {}));
+    c1._query = "skarvkablar";
+    await c1._submitText();
+    report("case-response", c1);
+
+    // 2. Reload: only entities, three matches.
+    const c2 = mount("case-entities", stateSet(matchList, matchList[0]));
+    report("case-entities", c2);
+
+    // 3. Reload: one match.
+    const c3 = mount("case-single", stateSet([matchList[0]], matchList[0]));
+    report("case-single", c3);
+
+    // 4. Nothing yet.
+    const c4 = mount("case-empty", hassWith({}, {}));
+    report("case-empty", c4);
+
+    window.__harnessDone = true;
+  })();
+</script>

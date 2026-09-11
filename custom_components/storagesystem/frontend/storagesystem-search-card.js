@@ -1,4 +1,4 @@
-const CARD_VERSION = "1.0.6";
+const CARD_VERSION = "1.0.7";
 
 const STRINGS = {
   en: {
@@ -16,7 +16,8 @@ const STRINGS = {
     failed: "Search failed.",
     openImage: "Open image",
     source: "Source",
-    matches: "Matches"
+    matches: "Matches",
+    otherMatches: "Other matches"
   },
   sv: {
     title: "Lagersök",
@@ -33,7 +34,8 @@ const STRINGS = {
     failed: "Sökningen misslyckades.",
     openImage: "Öppna bild",
     source: "Källa",
-    matches: "Träffar"
+    matches: "Träffar",
+    otherMatches: "Fler träffar"
   },
   de: {
     title: "Lagersuche",
@@ -50,7 +52,8 @@ const STRINGS = {
     failed: "Suche fehlgeschlagen.",
     openImage: "Bild öffnen",
     source: "Quelle",
-    matches: "Treffer"
+    matches: "Treffer",
+    otherMatches: "Weitere Treffer"
   }
 };
 
@@ -151,12 +154,20 @@ class StorageSystemSearchCard extends HTMLElement {
     return Object.keys(map).length ? map : null;
   }
 
-  _entityValue(key) {
+  _entityState(key) {
     const map = this._entityMap();
     // Falls back to the English-named ids when the registry is unavailable.
     const entityId = map ? map[key] : `${this._config.entity_prefix}_${key}`;
     const state = entityId ? this._hass?.states?.[entityId] : undefined;
     if (!state || ["unknown", "unavailable", ""].includes(state.state)) {
+      return null;
+    }
+    return state;
+  }
+
+  _entityValue(key) {
+    const state = this._entityState(key);
+    if (!state) {
       return "";
     }
     return state.attributes?.full_value || state.state;
@@ -172,8 +183,17 @@ class StorageSystemSearchCard extends HTMLElement {
       thumbnail_url: this._entityValue("latest_thumbnail_url"),
       original_url: this._entityValue("latest_original_url"),
       source: this._entityValue("latest_source"),
-      match_count: this._entityValue("latest_match_count")
+      match_count: this._entityValue("latest_match_count"),
+      // The full hit list only lives on the match-count sensor; every other
+      // sensor carries the best match alone.
+      match_list: this._entityState("latest_match_count")?.attributes?.matches
     };
+  }
+
+  /** Every hit after the best one, in the trimmed shape the sensor exposes. */
+  _otherMatches(result) {
+    const list = Array.isArray(result.match_list) ? result.match_list : [];
+    return list.slice(1).filter((match) => match && (match.label || match.location));
   }
 
   async _call(service, query) {
@@ -296,6 +316,7 @@ class StorageSystemSearchCard extends HTMLElement {
     const originalUrl = result.original_url || thumbnailUrl;
     const source = result.source || "";
     const matchCount = result.match_count ?? "";
+    const otherMatches = this._otherMatches(result);
     const hasResult = Boolean(answer || label || location || summary || thumbnailUrl);
     const disabledAttr = this._loading ? "disabled" : "";
 
@@ -376,6 +397,34 @@ class StorageSystemSearchCard extends HTMLElement {
         .answer { font-size: 1rem; line-height: 1.45; font-weight: 600; }
         .line { color: var(--secondary-text-color); line-height: 1.45; }
         .label { color: var(--primary-text-color); font-weight: 700; }
+        .others { display: grid; gap: 6px; }
+        .others-title {
+          color: var(--secondary-text-color);
+          font-size: 0.85rem;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+        .other {
+          display: grid;
+          grid-template-columns: 40px 1fr;
+          gap: 10px;
+          align-items: center;
+          padding: 6px 8px;
+          border-radius: 12px;
+          background: rgba(255,255,255,0.04);
+        }
+        .other img {
+          width: 40px;
+          height: 40px;
+          border-radius: 10px;
+        }
+        .other .placeholder {
+          width: 40px;
+          height: 40px;
+          border-radius: 10px;
+          background: rgba(255,255,255,0.06);
+        }
+        .other .location { color: var(--secondary-text-color); font-size: 0.9rem; }
         @media (max-width: 480px) {
           .controls { grid-template-columns: 1fr; }
           .body { grid-template-columns: 1fr; }
@@ -425,6 +474,31 @@ class StorageSystemSearchCard extends HTMLElement {
               ${summary ? `<div class="line">${strings.summary}: ${this._escapeHtml(summary)}</div>` : ""}
             </div>
           </div>
+          ${
+            // "Matches: 3" with a single visible hit reads as a bug, so the
+            // rest of the hits get a compact row each - in a workshop you
+            // want to see all three boxes that hold extension cords.
+            otherMatches.length
+              ? `<div class="others">
+                   <div class="others-title">${strings.otherMatches}</div>
+                   ${otherMatches
+                     .map(
+                       (match) => `<div class="other">
+                         ${
+                           match.thumbnail_url
+                             ? `<img src="${this._escapeHtml(match.thumbnail_url)}" alt="">`
+                             : `<div class="placeholder"></div>`
+                         }
+                         <div>
+                           <div class="label">${this._escapeHtml(match.label || match.box_id)}</div>
+                           ${match.location ? `<div class="location">${this._escapeHtml(match.location)}</div>` : ""}
+                         </div>
+                       </div>`
+                     )
+                     .join("")}
+                 </div>`
+              : ""
+          }
         </div>
       </ha-card>
     `;

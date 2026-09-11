@@ -209,6 +209,12 @@ class StorageSystemResultSensor(StorageSystemEntity, SensorEntity):
         if self.entity_description.key == "latest_keywords":
             attributes["keywords"] = result.get("keywords") or []
 
+        # The other sensors only carry the best match. The card reads this
+        # trimmed list to show every hit, also after a page reload when the
+        # service response is long gone.
+        if self.entity_description.key == "latest_match_count":
+            attributes["matches"] = result.get("match_list") or []
+
         if error := result.get("error"):
             attributes["error"] = error
 

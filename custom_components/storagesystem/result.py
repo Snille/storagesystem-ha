@@ -29,6 +29,36 @@ def _location_text(match: dict[str, Any]) -> str:
     return ", ".join(part for part in parts if part)
 
 
+def _thumbnail_url(match: dict[str, Any]) -> str:
+    photos = match.get("photos")
+    if not isinstance(photos, list) or not photos or not isinstance(photos[0], dict):
+        return ""
+    return str(photos[0].get("thumbnailUrl") or "")
+
+
+def _slim_matches(payload: dict[str, Any]) -> list[dict[str, str]]:
+    """Reduce every match to what a list row needs.
+
+    The raw matches are kept on the result for the event and the service
+    response, but they are far too big to hang on a sensor as an attribute
+    (photos, keywords, summaries for every hit). This trimmed list is what
+    lets the card show all hits after a page reload, not only the best one.
+    """
+    matches = payload.get("matches")
+    if not isinstance(matches, list):
+        return []
+    return [
+        {
+            "box_id": str(match.get("boxId") or ""),
+            "label": str(match.get("label") or ""),
+            "location": _location_text(match),
+            "thumbnail_url": _thumbnail_url(match),
+        }
+        for match in matches
+        if isinstance(match, dict)
+    ]
+
+
 def build_result(payload: dict[str, Any], *, mode: str, query: str) -> dict[str, Any]:
     """Return the flat result dict used by entities, the event, and the card."""
     match = _first_match(payload)
@@ -61,6 +91,7 @@ def build_result(payload: dict[str, Any], *, mode: str, query: str) -> dict[str,
         "thumbnail_url": str(first_photo.get("thumbnailUrl") or ""),
         "original_url": str(first_photo.get("originalUrl") or ""),
         "matches": payload.get("matches") or [],
+        "match_list": _slim_matches(payload),
         "error": "",
     }
 
@@ -84,5 +115,6 @@ def build_error_result(*, mode: str, query: str, message: str) -> dict[str, Any]
         "thumbnail_url": "",
         "original_url": "",
         "matches": [],
+        "match_list": [],
         "error": message,
     }

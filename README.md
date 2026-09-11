@@ -84,10 +84,15 @@ One device per instance, with:
   `_latest_original_url`
 
 Every result sensor carries `query` and `mode` attributes, plus `full_value` when
-the text was too long to fit in the state. States are kept short (asset URLs are
-shown as `d716cc5f…/thumbnail`, longer text is cut at 100 characters) so they do
-not wrap and push the entity names around in the device page — read `full_value`
-in automations and templates when you need the complete text or URL.
+the text was too long to fit in the state. `_latest_match_count` also carries a
+`matches` attribute: one entry per hit with `box_id`, `label`, `location` and
+`thumbnail_url`, so a template or the card can list every hit and not only the
+best one.
+
+States are kept short (asset URLs are shown as `d716cc5f…/thumbnail`, longer text
+is cut at 100 characters) so they do not wrap and push the entity names around in
+the device page — read `full_value` in automations and templates when you need
+the complete text or URL.
 
 The latest result is persisted, so the sensors and the card still show the last answer
 after a Home Assistant restart rather than going blank.
@@ -200,6 +205,12 @@ microphone_uses_ask: true
 
 Microphone input uses the browser's Web Speech API, which in practice means
 Chrome or Edge over HTTPS.
+
+The card shows the best hit in full and the remaining hits as a compact list
+(label and location) underneath, both right after a search and after a page
+reload. `tests/card/harness.html` mounts the card against a stubbed `hass` for
+checking the rendering without a Home Assistant instance; see the comment at
+the top of that file.
 
 ## Migrating from the YAML package
 
