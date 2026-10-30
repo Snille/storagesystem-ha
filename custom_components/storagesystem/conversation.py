@@ -104,8 +104,17 @@ class StorageSystemConversationEntity(ConversationEntity):
                 response=response, conversation_id=user_input.conversation_id
             )
 
+        # Key the app's clarification context on the satellite rather than on
+        # HA's conversation id alone, so a second button press on the same
+        # device can answer the question it just heard.
+        context_id = (
+            f"device:{user_input.device_id}"
+            if user_input.device_id
+            else user_input.conversation_id
+        )
+
         try:
-            result = await async_ask(self.hass, self._entry, query)
+            result = await async_ask(self.hass, self._entry, query, context_id)
             answer = result["answer"] or self._fallback("no_answer")
         except HomeAssistantError as err:
             # Never let the satellite hang waiting for an answer that won't come.

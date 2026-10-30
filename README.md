@@ -178,6 +178,10 @@ Notes:
   everything goes to storage. That's the point; use another device or pipeline for those.
 - Voice queries update the same sensors and fire the same events as the services, so a
   dashboard stays in sync with what was asked by voice.
+- If the app answers with a clarifying question, press the button again and give the
+  answer. The agent sends the satellite (or, without a device, HA's conversation id) to
+  the app, which reads the reply together with the question for a short time. Apps that
+  do not support this ignore it, and the reply is treated as a new question.
 - Semicolons in answers are turned into periods, because most TTS engines barely pause on
   a semicolon and the answer comes out as one rushed run-on sentence.
 - Turn the agent off entirely with the *Expose a conversation agent* option. The entity

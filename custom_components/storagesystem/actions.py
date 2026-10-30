@@ -76,7 +76,10 @@ async def async_speak(
 
 
 async def async_ask(
-    hass: HomeAssistant, entry: ConfigEntry, query: str
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    query: str,
+    conversation_id: str | None = None,
 ) -> dict[str, Any]:
     """Ask the AI endpoint, publish the result, and return it.
 
@@ -85,7 +88,7 @@ async def async_ask(
     the response to the latest question.
     """
     try:
-        payload = await entry.runtime_data.client.async_ask(query)
+        payload = await entry.runtime_data.client.async_ask(query, conversation_id)
     except StorageSystemError as err:
         publish_result(hass, entry, build_error_result(mode="ask", query=query, message=str(err)))
         raise HomeAssistantError(f"Storage System ask failed: {err}") from err

@@ -84,9 +84,18 @@ class StorageSystemClient:
         """Return the health payload: {ok, service, date}."""
         return await self._request("GET", "/api/public/health")
 
-    async def async_ask(self, query: str) -> dict[str, Any]:
-        """Ask the AI-backed endpoint and return {query, answer, source, count, matches}."""
-        return await self._request("POST", "/api/public/ask", json={"query": query})
+    async def async_ask(
+        self, query: str, conversation_id: str | None = None
+    ) -> dict[str, Any]:
+        """Ask the AI-backed endpoint and return {query, answer, source, count, matches}.
+
+        conversation_id lets the app read a reply together with a clarifying
+        question it asked earlier in the same conversation. Older apps ignore it.
+        """
+        body: dict[str, Any] = {"query": query}
+        if conversation_id:
+            body["conversationId"] = conversation_id[:200]
+        return await self._request("POST", "/api/public/ask", json=body)
 
     async def async_search(self, query: str, limit: int) -> dict[str, Any]:
         """Run a plain search and return {query, count, matches}."""
