@@ -141,9 +141,15 @@ Both services return their result, so a script can use it directly:
 Every successful call fires `storagesystem_result` — and `lagersystem_result`
 with identical data, so automations written against the old YAML package keep
 working. The payload contains `query`, `answer`, `source`, `match_count`,
-`box_id`, `label`, `location`, `location_id`, `session_id`, `summary`,
-`keywords`, `photo_count`, `thumbnail_url`, `original_url`, `matches`, `mode`,
-`error`, and `entry_id`.
+`box_id`, `label`, `location`, `location_id`, `location_ids`, `session_id`,
+`summary`, `keywords`, `photo_count`, `thumbnail_url`, `original_url`, `matches`,
+`mode`, `error`, and `entry_id`.
+
+`location_id` is the place of the best match. `location_ids` lists every place
+of a settled answer, best first, without repeats (for example two boxes on two
+shelves). For a clarifying question or a plain search it holds only the best
+place. A laser pointer flow can send the list to Pointer Service as `targets`,
+which shows each place in turn and ends on the first.
 
 ```yaml
 alias: Storage System - Forward Result

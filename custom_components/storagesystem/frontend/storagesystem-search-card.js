@@ -1,4 +1,4 @@
-const CARD_VERSION = "1.0.8";
+const CARD_VERSION = "1.0.9";
 
 const STRINGS = {
   en: {

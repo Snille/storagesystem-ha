@@ -59,6 +59,23 @@ def _slim_matches(payload: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
+def _location_ids(payload: dict[str, Any], first: dict[str, Any]) -> list[str]:
+    """Return the places a pointer should show, best first, without repeats.
+
+    A settled answer ("decision": "answer") can name several boxes, and every
+    one of its places belongs to the answer. Other results (a clarifying
+    question, a plain search with many candidates) keep only the best place,
+    so a pointer does not tour through guesses.
+    """
+    matches = payload.get("matches") if payload.get("decision") == "answer" else [first]
+    ids: list[str] = []
+    for match in matches if isinstance(matches, list) else []:
+        location_id = str(match.get("locationId") or "") if isinstance(match, dict) else ""
+        if location_id and location_id not in ids:
+            ids.append(location_id)
+    return ids[:20]
+
+
 def build_result(payload: dict[str, Any], *, mode: str, query: str) -> dict[str, Any]:
     """Return the flat result dict used by entities, the event, and the card."""
     match = _first_match(payload)
@@ -84,6 +101,7 @@ def build_result(payload: dict[str, Any], *, mode: str, query: str) -> dict[str,
         "label": str(match.get("label") or ""),
         "location": _location_text(match),
         "location_id": str(match.get("locationId") or ""),
+        "location_ids": _location_ids(payload, match),
         "session_id": str(match.get("sessionId") or ""),
         "summary": str(match.get("summary") or ""),
         "keywords": keywords,
@@ -108,6 +126,7 @@ def build_error_result(*, mode: str, query: str, message: str) -> dict[str, Any]
         "label": "",
         "location": "",
         "location_id": "",
+        "location_ids": [],
         "session_id": "",
         "summary": "",
         "keywords": [],
